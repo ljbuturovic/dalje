@@ -155,7 +155,7 @@ struct Dashboard: View {
             guard !result.overflow else { return }
             number.wrappedValue = result.partialValue
 #if os(iOS)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
 #endif
         }) {
             Image(systemName: step == 1 ? "plus" : "minus")
