@@ -21,6 +21,7 @@ struct Dashboard: View {
     @AppStorage("minutes2") var minutes2 = 0
     @AppStorage("third") var third = "Count 2"
     @AppStorage("fourth") var fourth = "Time 2"
+    @AppStorage("timeModes") var timeModes = 0b1010
 #else
     @State var count = 0
     @State var minutes = 0
@@ -30,6 +31,7 @@ struct Dashboard: View {
     @State var minutes2 = 0
     @State var third = "Count 2"
     @State var fourth = "Time 2"
+    @State var timeModes = 0b1010
 #endif
     @State var editing = 0
     @State var name = ""
@@ -59,19 +61,19 @@ struct Dashboard: View {
                                 }.stroke(ink,lineWidth: 2.6)
                             }.frame(width:56,height:44)
                         }.padding(.horizontal, 6).frame(height:64)
-                        card(1, first, $count, h)
-                        card(3, third, $count2, h)
-                        card(2, second, $minutes, h)
-                        card(4, fourth, $minutes2, h)
+                        card(1, $first, $count, h)
+                        card(3, $third, $count2, h)
+                        card(2, $second, $minutes, h)
+                        card(4, $fourth, $minutes2, h)
                     }.padding(.horizontal,20).frame(width:g.size.width,height:g.size.height)
                 }
             } else {
                 VStack(alignment:.leading,spacing:18) {
-                    Text(editing % 2 == 1 ? "Edit count" : "Edit time").font(.largeTitle.bold())
+                    Text(!isTime(editing) ? "Edit count" : "Edit time").font(.largeTitle.bold())
                     Text("Name")
                     TextField(defaultName,text:$name)
                         .padding().background(Color.white).cornerRadius(14)
-                    Text(editing % 2 == 1 ? "Starting value" : "Starting time in minutes")
+                    Text(!isTime(editing) ? "Starting value" : "Starting time in minutes")
                     TextField("0",text:$value)
 #if os(iOS)
                         .keyboardType(.numbersAndPunctuation)
@@ -105,7 +107,37 @@ struct Dashboard: View {
     }
 
     var defaultName: String {
-        ["", "Count 1", "Time 1", "Count 2", "Time 2"][editing]
+        availableName(forTime: isTime(editing), excluding: editing)
+    }
+
+    func isTime(_ id: Int) -> Bool {
+        timeModes & (1 << (id - 1)) != 0
+    }
+
+    func availableName(forTime time: Bool, excluding id: Int) -> String {
+        let names = ["", first, second, third, fourth]
+        let prefix = time ? "Time " : "Count "
+        var index = 1
+        while (1...4).contains(where: { $0 != id && names[$0] == prefix + String(index) }) {
+            index += 1
+        }
+        return prefix + String(index)
+    }
+
+    func toggleMode(_ id: Int, _ title: Binding<String>) {
+        let oldPrefix = isTime(id) ? "Time " : "Count "
+        let automatic = (1...4).contains { title.wrappedValue == oldPrefix + String($0) }
+        timeModes ^= 1 << (id - 1)
+        if automatic {
+            title.wrappedValue = availableName(forTime: isTime(id), excluding: id)
+        }
+        feedback()
+    }
+
+    func feedback() {
+#if os(iOS)
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+#endif
     }
 
     func pad(_ n: UInt) -> String { (n < 10 ? "0" : "") + String(n) }
@@ -113,25 +145,33 @@ struct Dashboard: View {
         (minutes < 0 ? "−" : "") + pad(minutes.magnitude/60) + ":" + pad(minutes.magnitude%60)
     }
 
-    func card(_ id: Int, _ label: String, _ number: Binding<Int>, _ h: CGFloat) -> some View {
-        let time = id % 2 == 0
+    func card(_ id: Int, _ title: Binding<String>, _ number: Binding<Int>, _ h: CGFloat) -> some View {
+        let time = isTime(id)
+        let label = title.wrappedValue
         let current = number.wrappedValue
         let fg = time ? ink : Color.white
         let side = min(60,max(44,h*0.4))
         return VStack(spacing:0) {
-            Button(action:{
-                name = label
-                value = String(current)
-                editing = id
-            }) {
-                HStack(spacing:10) {
-                    Image(systemName:time ? "clock" : "number").font(.system(size:20,weight:.medium))
-                    Text(label).font(.system(size:21,weight:.semibold)).lineLimit(1)
-                    Spacer()
-                    Image(systemName:"pencil").font(.system(size:18))
+            HStack(spacing: 6) {
+                Button(action: { toggleMode(id, title) }) {
+                    Image(systemName: time ? "clock" : "number")
+                        .font(.system(size: 19, weight: .medium))
                         .frame(width:36,height:36).background(fg.opacity(0.1)).clipShape(Circle())
-                }.frame(height:44).contentShape(Rectangle())
-            }.accessibilityLabel("Edit " + label)
+                        .frame(width:44,height:44).contentShape(Rectangle())
+                }.accessibilityLabel("Switch " + label + (time ? " to count" : " to time"))
+                Button(action: {
+                    name = label
+                    value = String(current)
+                    editing = id
+                }) {
+                    HStack {
+                        Text(label).font(.system(size:21,weight:.semibold)).lineLimit(1)
+                        Spacer()
+                        Image(systemName:"pencil").font(.system(size:18))
+                            .frame(width:36,height:36).background(fg.opacity(0.1)).clipShape(Circle())
+                    }.frame(height:44).contentShape(Rectangle())
+                }.accessibilityLabel("Edit " + label)
+            }
             Spacer(minLength:0)
             HStack(spacing: 8) {
                 control(-1, number, label, time, fg, side)
@@ -154,9 +194,7 @@ struct Dashboard: View {
             let result = number.wrappedValue.addingReportingOverflow(step)
             guard !result.overflow else { return }
             number.wrappedValue = result.partialValue
-#if os(iOS)
-            UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-#endif
+            feedback()
         }) {
             Image(systemName: step == 1 ? "plus" : "minus")
                 .font(.system(size:24,weight:.medium))
