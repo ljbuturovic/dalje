@@ -12,6 +12,13 @@ workflows:
   testflight:
     name: Dalje TestFlight
     instance_type: mac_mini_m2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
     integrations:
       app_store_connect: Dalje
     environment:
