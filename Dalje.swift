@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 @main struct DaljeApp: App {
     var body: some Scene { WindowGroup { Dashboard() } }
@@ -149,7 +152,11 @@ struct Dashboard: View {
                  _ time: Bool, _ fg: Color, _ side: CGFloat) -> some View {
         Button(action: {
             let result = number.wrappedValue.addingReportingOverflow(step)
-            if !result.overflow { number.wrappedValue = result.partialValue }
+            guard !result.overflow else { return }
+            number.wrappedValue = result.partialValue
+#if os(iOS)
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+#endif
         }) {
             Image(systemName: step == 1 ? "plus" : "minus")
                 .font(.system(size:24,weight:.medium))
