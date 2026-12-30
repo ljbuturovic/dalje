@@ -190,11 +190,12 @@ struct Dashboard: View {
 
     func control(_ step: Int, _ number: Binding<Int>, _ label: String,
                  _ time: Bool, _ fg: Color, _ side: CGFloat) -> some View {
-        Button(action: {
+        AcceleratingButton(side: side, action: {
             let result = number.wrappedValue.addingReportingOverflow(step)
-            guard !result.overflow else { return }
+            guard !result.overflow else { return false }
             number.wrappedValue = result.partialValue
             feedback()
+            return true
         }) {
             Image(systemName: step == 1 ? "plus" : "minus")
                 .font(.system(size:24,weight:.medium))
@@ -203,5 +204,71 @@ struct Dashboard: View {
                 .background(step == 1 ? sun : Color.white.opacity(time ? 0.72 : 0.18))
                 .clipShape(Circle())
         }.accessibilityLabel((step == 1 ? "Increase " : "Decrease ") + label + (time ? " by one minute" : " by one"))
+    }
+}
+
+private struct AcceleratingButton<Label: View>: View {
+    let side: CGFloat
+    let action: () -> Bool
+    @ViewBuilder let label: () -> Label
+    @GestureState private var touching = false
+    @State private var active = false
+    @State private var cancelled = false
+#if os(iOS)
+    @Environment(\.scenePhase) private var phase
+#endif
+
+    var body: some View {
+        label()
+            .contentShape(Rectangle())
+            .opacity(active ? 0.72 : 1)
+            .gesture(DragGesture(minimumDistance: 0)
+                .updating($touching) { _, state, _ in state = true }
+                .onChanged { event in
+                    guard !cancelled else { return }
+                    let bounds = CGRect(x: 0, y: 0, width: side, height: side)
+                    guard bounds.insetBy(dx: -8, dy: -8).contains(event.location) else {
+                        stop()
+                        return
+                    }
+                    if !active {
+                        active = action()
+                        cancelled = !active
+                    }
+                }
+                .onEnded { _ in resetPress() })
+            .onChange(of: touching) { down in
+                if !down { resetPress() }
+            }
+#if os(iOS)
+            .onChange(of: phase) { next in
+                if next != .active && touching { stop() }
+            }
+#endif
+            .task(id: active) {
+                guard active else { return }
+                var delay: UInt64 = 500
+                var interval: UInt64 = 250
+                while active {
+                    do { try await Task.sleep(nanoseconds: delay * 1_000_000) }
+                    catch { return }
+                    guard !Task.isCancelled, active else { return }
+                    guard action() else { stop(); return }
+                    delay = interval
+                    interval = max(83, interval * 9 / 10)
+                }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { _ = action() }
+    }
+
+    private func resetPress() {
+        active = false
+        cancelled = false
+    }
+
+    private func stop() {
+        active = false
+        cancelled = true
     }
 }
