@@ -1,0 +1,162 @@
+import SwiftUI
+
+@main struct DaljeApp: App {
+    var body: some Scene { WindowGroup { Dashboard() } }
+}
+
+let ink = Color(red: 0.065, green: 0.16, blue: 0.28)
+let sun = Color(red: 1, green: 0.82, blue: 0.3)
+let paper = Color(red: 0.97, green: 0.97, blue: 0.95)
+
+struct Dashboard: View {
+#if os(iOS)
+    @AppStorage("count") var count = 0
+    @AppStorage("minutes") var minutes = 0
+    @AppStorage("first") var first = "Count 1"
+    @AppStorage("second") var second = "Time 1"
+    @AppStorage("count2") var count2 = 0
+    @AppStorage("minutes2") var minutes2 = 0
+    @AppStorage("third") var third = "Count 2"
+    @AppStorage("fourth") var fourth = "Time 2"
+#else
+    @State var count = 0
+    @State var minutes = 0
+    @State var first = "Count 1"
+    @State var second = "Time 1"
+    @State var count2 = 0
+    @State var minutes2 = 0
+    @State var third = "Count 2"
+    @State var fourth = "Time 2"
+#endif
+    @State var editing = 0
+    @State var name = ""
+    @State var value = ""
+
+    var body: some View {
+        ZStack {
+            paper.ignoresSafeArea()
+            if editing == 0 {
+                GeometryReader { g in
+                    let h = min(175, max(103, (g.size.height - 132)/4))
+                    VStack(spacing: 12) {
+                        HStack {
+                            Text("Dalje").font(.system(size: 38, weight: .bold))
+                            Spacer()
+                            ZStack {
+                                Circle().fill(sun).frame(width: 33,height: 33).offset(y: -6)
+                                Path { p in
+                                    for row in 0..<3 {
+                                        let y = CGFloat(25 + row*6)
+                                        p.move(to: CGPoint(x: 1,y: y))
+                                        for i in 0..<3 {
+                                            let x = CGFloat(1+i*18)
+                                            p.addCurve(to: CGPoint(x:x+18,y:y), control1: CGPoint(x:x+7,y:y-7), control2: CGPoint(x:x+11,y:y+7))
+                                        }
+                                    }
+                                }.stroke(ink,lineWidth: 2.6)
+                            }.frame(width:56,height:44)
+                        }.padding(.horizontal, 6).frame(height:64)
+                        card(1, first, $count, h)
+                        card(3, third, $count2, h)
+                        card(2, second, $minutes, h)
+                        card(4, fourth, $minutes2, h)
+                    }.padding(.horizontal,20).frame(width:g.size.width,height:g.size.height)
+                }
+            } else {
+                VStack(alignment:.leading,spacing:18) {
+                    Text(editing % 2 == 1 ? "Edit count" : "Edit time").font(.largeTitle.bold())
+                    Text("Name")
+                    TextField(defaultName,text:$name)
+                        .padding().background(Color.white).cornerRadius(14)
+                    Text(editing % 2 == 1 ? "Starting value" : "Starting time in minutes")
+                    TextField("0",text:$value)
+#if os(iOS)
+                        .keyboardType(.numbersAndPunctuation)
+#endif
+                        .padding().background(Color.white).cornerRadius(14)
+                    if Int(value) == nil { Text("Enter a whole number.") }
+                    HStack {
+                        Button("Cancel") { editing = 0 }
+                        Spacer()
+                        Button(action: save) {
+                            Text("Save").bold().padding(.horizontal,32).padding(.vertical,16)
+                                .background(sun).cornerRadius(24)
+                        }.disabled(Int(value) == nil)
+                    }
+                }.padding(26)
+            }
+        }.foregroundColor(ink).buttonStyle(.plain)
+    }
+
+    func save() {
+        guard let n = Int(value) else { return }
+        let label = name.isEmpty ? defaultName : String(name.prefix(30))
+        switch editing {
+        case 1: first = label; count = n
+        case 2: second = label; minutes = n
+        case 3: third = label; count2 = n
+        case 4: fourth = label; minutes2 = n
+        default: break
+        }
+        editing = 0
+    }
+
+    var defaultName: String {
+        ["", "Count 1", "Time 1", "Count 2", "Time 2"][editing]
+    }
+
+    func pad(_ n: UInt) -> String { (n < 10 ? "0" : "") + String(n) }
+    func duration(_ minutes: Int) -> String {
+        (minutes < 0 ? "−" : "") + pad(minutes.magnitude/60) + ":" + pad(minutes.magnitude%60)
+    }
+
+    func card(_ id: Int, _ label: String, _ number: Binding<Int>, _ h: CGFloat) -> some View {
+        let time = id % 2 == 0
+        let current = number.wrappedValue
+        let fg = time ? ink : Color.white
+        let side = min(60,max(44,h*0.4))
+        return VStack(spacing:0) {
+            Button(action:{
+                name = label
+                value = String(current)
+                editing = id
+            }) {
+                HStack(spacing:10) {
+                    Image(systemName:time ? "clock" : "number").font(.system(size:20,weight:.medium))
+                    Text(label).font(.system(size:21,weight:.semibold)).lineLimit(1)
+                    Spacer()
+                    Image(systemName:"pencil").font(.system(size:18))
+                        .frame(width:36,height:36).background(fg.opacity(0.1)).clipShape(Circle())
+                }.frame(height:44).contentShape(Rectangle())
+            }.accessibilityLabel("Edit " + label)
+            Spacer(minLength:0)
+            HStack(spacing: 8) {
+                control(-1, number, label, time, fg, side)
+                Text(time ? duration(current) : String(current))
+                    .font(.system(size:min(time ? 48 : 56,h*0.36),weight:.medium))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.15)
+                    .frame(maxWidth:.infinity)
+                control(1, number, label, time, fg, side)
+            }
+            Spacer(minLength:0)
+        }.foregroundColor(fg).padding(.horizontal,18).padding(.vertical,min(12,h*0.055))
+        .frame(height:h)
+        .background(time ? Color(red:0.79,green:0.88,blue:0.97) : Color(red:0.16,green:0.33,blue:0.64))
+        .cornerRadius(26)
+    }
+
+    func control(_ step: Int, _ number: Binding<Int>, _ label: String,
+                 _ time: Bool, _ fg: Color, _ side: CGFloat) -> some View {
+        Button(action: {
+            let result = number.wrappedValue.addingReportingOverflow(step)
+            if !result.overflow { number.wrappedValue = result.partialValue }
+        }) {
+            Image(systemName: step == 1 ? "plus" : "minus")
+                .font(.system(size:24,weight:.medium))
+                .foregroundColor(step == 1 ? ink : fg)
+                .frame(width:side,height:side)
+                .background(step == 1 ? sun : Color.white.opacity(time ? 0.72 : 0.18))
+                .clipShape(Circle())
+        }.accessibilityLabel((step == 1 ? "Increase " : "Decrease ") + label + (time ? " by one minute" : " by one"))
+    }
+}
