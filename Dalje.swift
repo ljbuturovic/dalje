@@ -61,10 +61,10 @@ struct Dashboard: View {
                                 }.stroke(ink,lineWidth: 2.6)
                             }.frame(width:56,height:44)
                         }.padding(.horizontal, 6).frame(height:64)
-                        card(1, $first, $count, h)
-                        card(3, $third, $count2, h)
-                        card(2, $second, $minutes, h)
-                        card(4, $fourth, $minutes2, h)
+                        card(1, $first, $count, h, g.size.width)
+                        card(3, $third, $count2, h, g.size.width)
+                        card(2, $second, $minutes, h, g.size.width)
+                        card(4, $fourth, $minutes2, h, g.size.width)
                     }.padding(.horizontal,20).frame(width:g.size.width,height:g.size.height)
                 }
             } else {
@@ -141,11 +141,34 @@ struct Dashboard: View {
     }
 
     func pad(_ n: UInt) -> String { (n < 10 ? "0" : "") + String(n) }
-    func duration(_ minutes: Int) -> String {
-        (minutes < 0 ? "−" : "") + pad(minutes.magnitude/60) + ":" + pad(minutes.magnitude%60)
+    func timeColumn(_ digits: String, _ unit: String) -> some View {
+        VStack(spacing: 0) {
+            Text(digits)
+            Text(unit)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(ink.opacity(0.72))
+        }
     }
 
-    func card(_ id: Int, _ title: Binding<String>, _ number: Binding<Int>, _ h: CGFloat) -> some View {
+    func timeReadout(_ value: Int, height: CGFloat, width: CGFloat) -> some View {
+        let hours = pad(value.magnitude / 60)
+        let minutes = pad(value.magnitude % 60)
+        let units = CGFloat(hours.count + 2) * 0.64 + (value < 0 ? 1.1 : 0.32)
+        let size = min(48, (height * 0.89 - 59) / 1.22, max(8, width / units))
+        return HStack(alignment: .top, spacing: 0) {
+            if value < 0 { Text("−") }
+            timeColumn(hours, "hrs")
+            Text(":")
+            timeColumn(minutes, "min")
+        }
+        .font(.system(size: size, weight: .medium))
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.15)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((value < 0 ? "Minus " : "") + hours + " hours, " + minutes + " minutes")
+    }
+
+    func card(_ id: Int, _ title: Binding<String>, _ number: Binding<Int>, _ h: CGFloat, _ width: CGFloat) -> some View {
         let time = isTime(id)
         let label = title.wrappedValue
         let current = number.wrappedValue
@@ -175,10 +198,14 @@ struct Dashboard: View {
             Spacer(minLength:0)
             HStack(spacing: 8) {
                 control(-1, number, label, time, fg, side)
-                Text(time ? duration(current) : String(current))
-                    .font(.system(size:min(time ? 48 : 56,h*0.36),weight:.medium))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.15)
-                    .frame(maxWidth:.infinity)
+                if time {
+                    timeReadout(current, height: h, width: width - 92 - 2 * side)
+                } else {
+                    Text(String(current))
+                        .font(.system(size:min(56,h*0.36),weight:.medium))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.15)
+                        .frame(maxWidth:.infinity)
+                }
                 control(1, number, label, time, fg, side)
             }
             Spacer(minLength:0)
