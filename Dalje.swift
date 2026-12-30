@@ -12,6 +12,21 @@ let sun = Color(red: 1, green: 0.82, blue: 0.3)
 let paper = Color(red: 0.97, green: 0.97, blue: 0.95)
 
 struct Dashboard: View {
+    @Environment(\.colorScheme) private var scheme
+    private var dark: Bool { scheme == .dark }
+    private var textColor: Color { dark ? Color(red: 0.92, green: 0.96, blue: 1) : ink }
+    private var canvas: Color { dark ? Color(red: 0.04, green: 0.075, blue: 0.13) : paper }
+    private var field: Color { dark ? Color(red: 0.11, green: 0.18, blue: 0.27) : .white }
+
+    private func cardColor(_ time: Bool) -> Color {
+        if dark {
+            return time ? Color(red: 0.13, green: 0.26, blue: 0.34)
+                        : Color(red: 0.12, green: 0.22, blue: 0.43)
+        }
+        return time ? Color(red: 0.79, green: 0.88, blue: 0.97)
+                    : Color(red: 0.16, green: 0.33, blue: 0.64)
+    }
+
 #if os(iOS)
     @AppStorage("count") var count = 0
     @AppStorage("minutes") var minutes = 0
@@ -39,7 +54,7 @@ struct Dashboard: View {
 
     var body: some View {
         ZStack {
-            paper.ignoresSafeArea()
+            canvas.ignoresSafeArea()
             if editing == 0 {
                 GeometryReader { g in
                     let h = min(175, max(103, (g.size.height - 132)/4))
@@ -58,7 +73,7 @@ struct Dashboard: View {
                                             p.addCurve(to: CGPoint(x:x+18,y:y), control1: CGPoint(x:x+7,y:y-7), control2: CGPoint(x:x+11,y:y+7))
                                         }
                                     }
-                                }.stroke(ink,lineWidth: 2.6)
+                                }.stroke(textColor,lineWidth: 2.6)
                             }.frame(width:56,height:44)
                         }.padding(.horizontal, 6).frame(height:64)
                         card(1, $first, $count, h, g.size.width)
@@ -72,25 +87,25 @@ struct Dashboard: View {
                     Text(!isTime(editing) ? "Edit count" : "Edit time").font(.largeTitle.bold())
                     Text("Name")
                     TextField(defaultName,text:$name)
-                        .padding().background(Color.white).cornerRadius(14)
+                        .padding().background(field).cornerRadius(14)
                     Text(!isTime(editing) ? "Starting value" : "Starting time in minutes")
                     TextField("0",text:$value)
 #if os(iOS)
                         .keyboardType(.numbersAndPunctuation)
 #endif
-                        .padding().background(Color.white).cornerRadius(14)
+                        .padding().background(field).cornerRadius(14)
                     if Int(value) == nil { Text("Enter a whole number.") }
                     HStack {
                         Button("Cancel") { editing = 0 }
                         Spacer()
                         Button(action: save) {
-                            Text("Save").bold().padding(.horizontal,32).padding(.vertical,16)
+                            Text("Save").bold().foregroundColor(ink).padding(.horizontal,32).padding(.vertical,16)
                                 .background(sun).cornerRadius(24)
                         }.disabled(Int(value) == nil)
                     }
                 }.padding(26)
             }
-        }.foregroundColor(ink).buttonStyle(.plain)
+        }.foregroundColor(textColor).buttonStyle(.plain)
     }
 
     func save() {
@@ -146,7 +161,7 @@ struct Dashboard: View {
             Text(digits)
             Text(unit)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(ink.opacity(0.72))
+                .foregroundColor(textColor.opacity(0.72))
         }
     }
 
@@ -172,7 +187,7 @@ struct Dashboard: View {
         let time = isTime(id)
         let label = title.wrappedValue
         let current = number.wrappedValue
-        let fg = time ? ink : Color.white
+        let fg = time ? textColor : Color.white
         let side = min(60,max(44,h*0.4))
         return VStack(spacing:0) {
             HStack(spacing: 6) {
@@ -211,7 +226,7 @@ struct Dashboard: View {
             Spacer(minLength:0)
         }.foregroundColor(fg).padding(.horizontal,18).padding(.vertical,min(12,h*0.055))
         .frame(height:h)
-        .background(time ? Color(red:0.79,green:0.88,blue:0.97) : Color(red:0.16,green:0.33,blue:0.64))
+        .background(cardColor(time))
         .cornerRadius(26)
     }
 
@@ -228,7 +243,7 @@ struct Dashboard: View {
                 .font(.system(size:24,weight:.medium))
                 .foregroundColor(step == 1 ? ink : fg)
                 .frame(width:side,height:side)
-                .background(step == 1 ? sun : Color.white.opacity(time ? 0.72 : 0.18))
+                .background(step == 1 ? sun : Color.white.opacity(time && !dark ? 0.72 : 0.18))
                 .clipShape(Circle())
         }.accessibilityLabel((step == 1 ? "Increase " : "Decrease ") + label + (time ? " by one minute" : " by one"))
     }
