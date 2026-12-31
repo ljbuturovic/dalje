@@ -48,6 +48,7 @@ struct Dashboard: View {
     @State var fourth = "Time 2"
     @State var timeModes = 0b1010
 #endif
+    @State private var showingAbout = false
     @State var editing = 0
     @State var name = ""
     @State var value = ""
@@ -55,26 +56,21 @@ struct Dashboard: View {
     var body: some View {
         ZStack {
             canvas.ignoresSafeArea()
-            if editing == 0 {
+            if showingAbout {
+                about
+            } else if editing == 0 {
                 GeometryReader { g in
                     let h = min(175, max(103, (g.size.height - 132)/4))
                     VStack(spacing: 12) {
                         HStack {
                             Text("Dalje").font(.system(size: 38, weight: .bold))
                             Spacer()
-                            ZStack {
-                                Circle().fill(sun).frame(width: 33,height: 33).offset(y: -6)
-                                Path { p in
-                                    for row in 0..<3 {
-                                        let y = CGFloat(25 + row*6)
-                                        p.move(to: CGPoint(x: 1,y: y))
-                                        for i in 0..<3 {
-                                            let x = CGFloat(1+i*18)
-                                            p.addCurve(to: CGPoint(x:x+18,y:y), control1: CGPoint(x:x+7,y:y-7), control2: CGPoint(x:x+11,y:y+7))
-                                        }
-                                    }
-                                }.stroke(textColor,lineWidth: 2.6)
-                            }.frame(width:56,height:44)
+                            Button(action: { showingAbout = true }) {
+                                HStack(spacing: 14) {
+                                    emblem
+                                    Image(systemName: "info.circle").font(.system(size: 21))
+                                }.frame(height: 48).contentShape(Rectangle())
+                            }.accessibilityLabel("About Dalje, privacy and support")
                         }.padding(.horizontal, 6).frame(height:64)
                         card(1, $first, $count, h, g.size.width)
                         card(3, $third, $count2, h, g.size.width)
@@ -106,6 +102,67 @@ struct Dashboard: View {
                 }.padding(26)
             }
         }.foregroundColor(textColor).buttonStyle(.plain)
+    }
+
+    private var emblem: some View {
+        ZStack {
+            Circle().fill(sun).frame(width: 33,height: 33).offset(y: -6)
+            Path { p in
+                for row in 0..<3 {
+                    let y = CGFloat(25 + row*6)
+                    p.move(to: CGPoint(x: 1,y: y))
+                    for i in 0..<3 {
+                        let x = CGFloat(1+i*18)
+                        p.addCurve(to: CGPoint(x:x+18,y:y), control1: CGPoint(x:x+7,y:y-7), control2: CGPoint(x:x+11,y:y+7))
+                    }
+                }
+            }.stroke(textColor,lineWidth: 2.6)
+        }.frame(width:56,height:44)
+    }
+
+    private var versionLabel: String {
+#if os(iOS)
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "Version \(version) (\(build))"
+#else
+        return "Version 1.0"
+#endif
+    }
+
+    private var about: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button(action: { showingAbout = false }) {
+                    Text("Done").bold().foregroundColor(ink)
+                        .padding(.horizontal, 22).frame(height: 44)
+                        .background(sun).cornerRadius(22)
+                }
+            }.padding(.horizontal, 22).padding(.vertical, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    emblem.accessibilityHidden(true)
+                    Text("About Dalje").font(.largeTitle.bold())
+                    Text(versionLabel).font(.subheadline).foregroundColor(textColor.opacity(0.78))
+                    Text("Keep your place in a playlist, a series or a long interview. Each of your four counters can track a number or a time.")
+                    Text("Dalje saves your counters on this iPhone. No account is required.")
+                    resource("Privacy Policy", "privacy.html")
+                    resource("Support", "")
+                }.padding(24)
+            }
+        }
+    }
+
+    private func resource(_ title: String, _ path: String) -> some View {
+        Link(destination: URL(string: "https://ljbuturovic.github.io/dalje/" + path)!) {
+            HStack {
+                Text(title).bold()
+                Spacer()
+                Image(systemName: "arrow.up.right")
+            }.padding(18).background(field).cornerRadius(16)
+        }
     }
 
     func save() {
