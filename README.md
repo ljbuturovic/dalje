@@ -2,9 +2,9 @@
 
 **Remember where you left off.**
 
-Was it track 175 or 176? Which episode of *Itchy Boots* did you finish? How far into that two-hour interview did you get?
+Was it a playlist track 175 or 176? Which episode of *Itchy Boots* did you finish? How far into that two-hour interview you watch on YouTube did you get?
 
-Dalje keeps four bookmarks on one screen. Give each one a name and save your place as a number or a time. You update it yourself, so it works even when you watch on one device and listen on another.
+To answer these questions, Dalje keeps four bookmarks on one screen, tracking your progress across four different activities that require some kind of progress tracking/counting. You can name each one and save your progress as a number or a time. You update it yourself, so it works even when you watch on one device and listen on another.
 
 [How to use Dalje](https://ljbuturovic.github.io/dalje/) · [Privacy](https://ljbuturovic.github.io/dalje/privacy.html) · [Build from source](BUILDING.md)
 
